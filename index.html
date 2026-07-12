@@ -1,0 +1,763 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>탄소중립 마을 챌린지 - 재생에너지 경영 시뮬레이션</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Jua&family=Gowun+Dodum&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --ink:#16302b;
+    --paper:#f4f1e6;
+    --panel:#ffffff;
+    --sun:#f4b942;
+    --wind:#5fb0a8;
+    --water:#3f7cac;
+    --good:#3f8f5f;
+    --bad:#d1495b;
+    --warn:#e0983c;
+    --line:#d9d2bd;
+    --shadow: 4px 4px 0 rgba(22,48,43,0.12);
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0;
+    font-family:'Gowun Dodum', sans-serif;
+    color:var(--ink);
+    background: linear-gradient(180deg,#cfe8e2 0%, #eef2df 55%, var(--paper) 100%);
+    min-height:100vh;
+    transition: background 1.2s ease;
+    padding-bottom:40px;
+  }
+  body.weather-cloudy{ background: linear-gradient(180deg,#b9c2c4 0%, #dcdccb 55%, var(--paper) 100%); }
+  body.weather-sunny{ background: linear-gradient(180deg,#bfe3f2 0%, #f4ecc9 55%, var(--paper) 100%); }
+
+  h1,h2{ font-family:'Jua', sans-serif; font-weight:400; margin:0; }
+
+  .app{ max-width:1180px; margin:0 auto; padding:20px 18px 0; position:relative; }
+
+  .topbar{
+    display:flex; align-items:center; justify-content:space-between;
+    padding:14px 22px; background:var(--panel); border:3px solid var(--ink);
+    border-radius:18px; box-shadow:var(--shadow);
+  }
+  .topbar h1{ font-size:26px; letter-spacing:0.5px; }
+  .topbar h1 span{ color:var(--good); }
+  .day-badge{
+    font-family:'Jua',sans-serif; font-size:18px; background:var(--ink); color:var(--paper);
+    padding:8px 16px; border-radius:100px;
+  }
+
+  .weather-row{ display:flex; gap:12px; margin-top:14px; }
+  .weather-card{
+    flex:1; background:var(--panel); border:2px solid var(--line); border-radius:14px;
+    padding:10px 8px; text-align:center; position:relative; overflow:hidden;
+  }
+  .weather-card.good{ border-color:var(--good); }
+  .weather-card.bad{ border-color:var(--bad); }
+  .weather-card .icon{ font-size:30px; display:block; }
+  .weather-card .label{ font-size:13px; margin-top:2px; font-weight:bold;}
+  .weather-card .tag{
+    position:absolute; top:6px; right:8px; font-size:11px; font-weight:bold; border-radius:6px; padding:1px 5px;
+  }
+  .weather-card.good .tag{ background:var(--good); color:#fff; }
+  .weather-card.bad .tag{ background:var(--bad); color:#fff; }
+  .weather-card.neutral .tag{ background:#bbb; color:#fff; }
+
+  .gauge-section{
+    margin-top:14px; background:var(--panel); border:3px solid var(--ink); border-radius:16px;
+    padding:14px 18px; box-shadow:var(--shadow);
+  }
+  .gauge-title{ display:flex; justify-content:space-between; font-size:13px; margin-bottom:6px; font-weight:bold;}
+  .gauge-bar{ height:22px; background:#e6e2d2; border-radius:100px; border:2px solid var(--ink); overflow:hidden; position:relative;}
+  .gauge-fill{ height:100%; border-radius:100px 0 0 100px; transition: width 0.4s ease, background 0.4s ease; }
+  .gauge-status{ margin-top:6px; font-size:13px; text-align:center; font-weight:bold; }
+
+  .stats-row{ display:flex; gap:12px; margin-top:14px; }
+  .stat-card{
+    flex:1; background:var(--panel); border:2px solid var(--ink); border-radius:14px;
+    padding:10px 14px; text-align:center; box-shadow:var(--shadow);
+  }
+  .stat-card .label{ font-size:12px; opacity:0.7; }
+  .stat-card .value{ font-family:'Jua',sans-serif; font-size:22px; margin-top:2px;}
+  #satisVal.low{ color:var(--bad); }
+  #satisVal.mid{ color:var(--warn); }
+  #satisVal.high{ color:var(--good); }
+
+  .main-grid{ display:grid; grid-template-columns: 320px 1fr; gap:14px; margin-top:14px; }
+  @media (max-width: 820px){ .main-grid{ grid-template-columns: 1fr; } }
+
+  .panel{
+    background:var(--panel); border:3px solid var(--ink); border-radius:16px; padding:14px 16px;
+    box-shadow:var(--shadow);
+  }
+  .panel h2{ font-size:18px; margin-bottom:8px; }
+  .panel h2.sub{ margin-top:16px; }
+
+  .shop-item{
+    display:flex; align-items:center; gap:10px; padding:8px 6px; border-bottom:1px dashed var(--line);
+  }
+  .shop-item:last-child{ border-bottom:none; }
+  .shop-item .icon{ font-size:26px; width:34px; text-align:center; }
+  .shop-item .info{ flex:1; min-width:0; }
+  .shop-item .info .name{ font-weight:bold; font-size:14px; }
+  .shop-item .info .name .count{ font-weight:normal; color:var(--good); font-size:12px; }
+  .shop-item .info .desc{ font-size:11px; opacity:0.75; line-height:1.4; }
+  .buy-btn{
+    font-family:'Gowun Dodum',sans-serif; font-weight:bold; border:2px solid var(--ink); background:var(--sun);
+    color:var(--ink); border-radius:10px; padding:7px 10px; font-size:12px; cursor:pointer; white-space:nowrap;
+    transition: transform 0.1s ease;
+  }
+  .buy-btn.gen-btn{ background:#bfe6cf; }
+  .buy-btn:hover:not(:disabled){ transform: translateY(-2px); }
+  .buy-btn:disabled{ background:#ddd; color:#999; cursor:not-allowed; border-color:#ccc; }
+
+  /* ===== Village scene ===== */
+  .village-panel{ display:flex; flex-direction:column; }
+  .village-scene{
+    position:relative; min-height:360px; border-radius:14px; overflow:hidden;
+    border:2px solid var(--line); flex:1; display:flex; flex-direction:column;
+    background: linear-gradient(180deg, #bfe3f2 0%, #eaf6e8 52%, #cfead2 53%, #a9d19f 100%);
+    transition: background 1.2s ease;
+  }
+  body.weather-cloudy .village-scene{ background: linear-gradient(180deg,#a9b7ba 0%, #dbe2d1 52%, #cfead2 53%, #a9d19f 100%); }
+  body.weather-sunny .village-scene{ background: linear-gradient(180deg,#7ec8ec 0%, #fdf0bd 52%, #ddeeb6 53%, #a9d19f 100%); }
+
+  .sky-fx{ position:absolute; top:0; left:0; right:0; height:56%; overflow:hidden; pointer-events:none; z-index:1; }
+  .cloud-fx{ position:absolute; font-size:34px; opacity:0.85; animation: driftCloud linear infinite; filter: drop-shadow(0 2px 1px rgba(0,0,0,0.1)); }
+  @keyframes driftCloud{ from{ transform:translateX(-15%); } to{ transform:translateX(115%); } }
+  .sun-glow{
+    position:absolute; top:8px; right:22px; width:64px; height:64px; border-radius:50%;
+    background: radial-gradient(circle, #fffbe0 0%, #f4b942 55%, rgba(244,185,66,0) 72%);
+    animation: sunPulse 2.6s ease-in-out infinite;
+  }
+  @keyframes sunPulse{ 0%,100%{ transform:scale(1); opacity:0.95; } 50%{ transform:scale(1.18); opacity:1; } }
+  .rain-fx{ position:absolute; top:-16px; width:2px; height:16px; background:linear-gradient(#7fb2e6,#3f7cac); border-radius:2px; animation: fallDrop linear infinite; opacity:0.8; }
+  @keyframes fallDrop{ from{ transform:translateY(-16px);} to{ transform:translateY(210px);} }
+  .leaf-fx{ position:absolute; font-size:18px; animation: blowLeaf linear infinite; }
+  @keyframes blowLeaf{ from{ transform:translateX(-10%) rotate(0deg); } to{ transform:translateX(120%) rotate(340deg); } }
+  .lightning-fx{ position:absolute; top:0; font-size:26px; opacity:0; animation: strikeFlash 2.4s ease-in-out infinite; }
+  @keyframes strikeFlash{ 0%,85%,100%{ opacity:0; } 88%{ opacity:1; } 90%{ opacity:0.2; } 92%{ opacity:1; } 95%{ opacity:0; } }
+
+  .power-row{ position:relative; display:flex; gap:14px; padding:12px 16px 4px; z-index:2; flex-wrap:wrap; }
+  .power-tile{
+    display:flex; align-items:center; gap:6px; background:rgba(255,255,255,0.72); border:2px solid var(--ink);
+    border-radius:100px; padding:6px 12px 6px 6px; transition: box-shadow 0.4s ease, opacity 0.4s ease;
+  }
+  .power-tile .circle{
+    width:38px; height:38px; border-radius:50%; display:flex; align-items:center; justify-content:center;
+    font-size:20px; background:#fff;
+  }
+  .power-tile.on{ box-shadow: 0 0 16px 3px rgba(244,185,66,0.75); }
+  .power-tile.on .circle{ box-shadow: inset 0 0 0 2px rgba(244,185,66,0.5); }
+  .power-tile.dim{ opacity:0.5; filter:grayscale(0.5); }
+  .power-tile .spinner{ display:inline-block; animation: spin 1.8s linear infinite; }
+  @keyframes spin{ from{transform:rotate(0deg);} to{transform:rotate(360deg);} }
+  .power-tile .count{ font-size:12px; font-weight:bold; }
+
+  .ground-area{
+    position:relative; z-index:2; margin-top:auto; padding:14px 16px 16px;
+    background: rgba(255,255,255,0.32); backdrop-filter: blur(1px);
+    transition: filter 1s ease;
+  }
+  .ground-area.drought{ filter: sepia(0.4) saturate(0.6) brightness(0.97); }
+  .village-grid{ display:flex; flex-wrap:wrap; gap:7px; align-content:flex-start; min-height:60px; }
+  .tile{
+    width:44px; height:44px; background:var(--panel); border:2px solid var(--ink); border-radius:10px;
+    display:flex; align-items:center; justify-content:center; font-size:22px;
+    animation: pop 0.3s cubic-bezier(.34,1.56,.64,1);
+    box-shadow: 2px 2px 0 rgba(22,48,43,0.15);
+  }
+  @keyframes pop{ from{ transform:scale(0.3) rotate(-8deg); opacity:0; } to{ transform:scale(1) rotate(0deg); opacity:1; } }
+  .tile.overflow{ font-size:12px; font-weight:bold; background:var(--ink); color:var(--paper); }
+  .village-empty{ opacity:0.6; font-size:13px; padding:10px; position:relative; z-index:2; }
+
+  .blackout-overlay{
+    position:absolute; inset:0; background:#0a0a0a; opacity:0; pointer-events:none; z-index:6;
+  }
+  .blackout-overlay.flash{ animation: blackoutFlicker 1.3s ease; }
+  @keyframes blackoutFlicker{
+    0%{opacity:0.8;} 12%{opacity:0.05;} 24%{opacity:0.7;} 36%{opacity:0.05;} 50%{opacity:0.55;}
+    65%{opacity:0.08;} 80%{opacity:0.3;} 100%{opacity:0;}
+  }
+  .surplus-overlay{ position:absolute; inset:0; z-index:6; pointer-events:none; opacity:0; background: radial-gradient(circle at 50% 30%, rgba(255,244,180,0.55), transparent 60%); }
+  .surplus-overlay.flash{ animation: surplusGlow 1.3s ease; }
+  @keyframes surplusGlow{ 0%{opacity:0;} 30%{opacity:1;} 100%{opacity:0;} }
+
+  .footer{ margin-top:14px; display:flex; gap:12px; align-items:stretch; }
+  .log-box{
+    flex:1; background:var(--panel); border:3px solid var(--ink); border-radius:16px; padding:10px 14px;
+    font-size:12.5px; height:100px; overflow-y:auto; box-shadow:var(--shadow);
+  }
+  .log-box div{ padding:2px 0; border-bottom:1px dotted var(--line); }
+  .end-turn-btn{
+    font-family:'Jua',sans-serif; font-size:17px; background:var(--good); color:#fff; border:3px solid var(--ink);
+    border-radius:16px; padding:0 30px; cursor:pointer; box-shadow:var(--shadow);
+  }
+  .end-turn-btn:hover{ filter:brightness(1.06); }
+
+  .modal-overlay{
+    position:fixed; inset:0; background:rgba(22,48,43,0.55); display:none; align-items:center; justify-content:center;
+    z-index:50; padding:20px;
+  }
+  .modal-overlay.show{ display:flex; }
+  .modal{
+    background:var(--paper); border:4px solid var(--ink); border-radius:20px; padding:26px 30px; max-width:460px;
+    width:100%; box-shadow: 8px 8px 0 rgba(22,48,43,0.25);
+  }
+  .modal h2{ font-size:24px; margin-bottom:10px; }
+  .modal .grade{ font-family:'Jua',sans-serif; font-size:42px; text-align:center; margin:10px 0; }
+  .modal ul{ font-size:14px; line-height:1.8; padding-left:20px; margin:10px 0 16px; }
+  .modal button{
+    width:100%; font-family:'Jua',sans-serif; font-size:16px; background:var(--ink); color:var(--paper);
+    border:none; border-radius:12px; padding:12px; cursor:pointer;
+  }
+</style>
+</head>
+<body>
+<div class="app">
+
+  <div class="topbar">
+    <h1>🌱 탄소중립 <span>마을 챌린지</span></h1>
+    <div class="day-badge">Day <span id="dayNum">1</span> / <span id="totalDays">12</span></div>
+  </div>
+
+  <div class="weather-row" id="weatherRow"></div>
+
+  <div class="gauge-section">
+    <div class="gauge-title">
+      <span>⚡ 예상 발전량 vs 소비량 (이번 턴 날씨 기준)</span>
+      <span id="gaugeNums"></span>
+    </div>
+    <div class="gauge-bar"><div class="gauge-fill" id="gaugeFill"></div></div>
+    <div class="gauge-status" id="gaugeStatus"></div>
+  </div>
+
+  <div class="stats-row">
+    <div class="stat-card"><div class="label">💰 예산</div><div class="value" id="moneyVal">0</div></div>
+    <div class="stat-card"><div class="label">🏆 점수</div><div class="value" id="scoreVal">0</div></div>
+    <div class="stat-card"><div class="label">😊 주민 만족도</div><div class="value" id="satisVal">70</div></div>
+  </div>
+
+  <div class="main-grid">
+    <div class="panel">
+      <h2>⚡ 재생에너지 발전소</h2>
+      <div id="genShop"></div>
+      <h2 class="sub">🏘️ 마을 건물</h2>
+      <div id="buildShop"></div>
+    </div>
+
+    <div class="panel village-panel">
+      <h2 style="margin-bottom:8px;">우리 마을 전경</h2>
+      <div class="village-scene" id="villageScene">
+        <div class="sky-fx" id="skyFx"></div>
+        <div class="power-row" id="powerRow"></div>
+        <div class="ground-area" id="groundArea">
+          <div class="village-grid" id="villageGrid"></div>
+        </div>
+        <div class="blackout-overlay" id="blackoutOverlay"></div>
+        <div class="surplus-overlay" id="surplusOverlay"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="footer">
+    <div class="log-box" id="logBox"></div>
+    <button class="end-turn-btn" id="endTurnBtn">다음 턴 ➡️</button>
+  </div>
+</div>
+
+<div class="modal-overlay" id="endModal">
+  <div class="modal">
+    <h2 id="modalTitle">결과 보고서</h2>
+    <div class="grade" id="modalGrade"></div>
+    <ul id="modalBody"></ul>
+    <button id="restartBtn">다시 도전하기</button>
+  </div>
+</div>
+
+<script>
+const TOTAL_DAYS = 12;
+
+// 발전소: 마을 건물을 더 넉넉히 지을 수 있도록 저렴하게 조정 + 상승폭도 완만하게
+// 금액 단위를 키우고 수입도 늘려서, 턴이 지날수록 예산 숫자가 시원하게 쭉쭉 오르도록 조정
+const GEN = {
+  solar: { name:'태양광 패널', icon:'☀️', cost:700,  scale:1.07, base:12, desc:'발전량 12kWh · 맑은 날 유리' },
+  wind:  { name:'풍력 발전기', icon:'🌬️', cost:1000, scale:1.07, base:16, desc:'발전량 16kWh · 바람 부는 날 유리' },
+  hydro: { name:'수력 발전기', icon:'💧', cost:1500, scale:1.07, base:20, desc:'발전량 20kWh · 물이 풍부할 때 유리' },
+};
+
+const BUILDINGS = {
+  house:    { name:'주택',   icon:'🏠', cost:600,  scale:1.12, consumption:5,  score:1, maint:20,  income:100 },
+  park:     { name:'공원',   icon:'🌳', cost:900,  scale:1.12, consumption:2,  score:2, maint:30,  income:150 },
+  shop:     { name:'상점',   icon:'🏪', cost:1200, scale:1.12, consumption:10, score:2, maint:50,  income:240 },
+  school:   { name:'학교',   icon:'🏫', cost:2200, scale:1.12, consumption:15, score:3, maint:65,  income:300 },
+  police:   { name:'경찰서', icon:'🚓', cost:2600, scale:1.12, consumption:20, score:4, maint:75,  income:350 },
+  hospital: { name:'병원',   icon:'🏥', cost:3200, scale:1.12, consumption:25, score:5, maint:90,  income:450 },
+  factory:  { name:'공장',   icon:'🏭', cost:3800, scale:1.12, consumption:42, score:6, maint:180, income:950 },
+};
+
+// 잉여 전력을 판매해서 얻는 kWh당 수입 — 발전소를 넉넉히 지으면 그만큼 돈으로 돌아온다
+const SURPLUS_SELL_PRICE = 14;
+
+const SUN_STATES = [
+  { key:'sunny',  label:'맑음',  icon:'☀️', mult:1.3, weight:3 },
+  { key:'normal', label:'보통',  icon:'🌤️', mult:1.0, weight:4 },
+  { key:'cloudy', label:'흐림',  icon:'☁️', mult:0.4, weight:3 },
+];
+const WIND_STATES = [
+  { key:'windy',  label:'강풍',    icon:'🌪️', mult:1.5, weight:3 },
+  { key:'normal', label:'산들바람', icon:'🍃', mult:1.0, weight:4 },
+  { key:'calm',   label:'무풍',    icon:'😶', mult:0.2, weight:3 },
+];
+const WATER_STATES = [
+  { key:'rainy',   label:'풍부한 강수', icon:'🌧️', mult:1.3, weight:3 },
+  { key:'normal',  label:'평년 수준',   icon:'💧', mult:1.0, weight:4 },
+  { key:'drought', label:'가뭄',       icon:'🏜️', mult:0.4, weight:3 },
+];
+
+function weightedPick(list){
+  const total = list.reduce((s,x)=>s+x.weight,0);
+  let r = Math.random()*total;
+  for(const item of list){
+    if(r < item.weight) return item;
+    r -= item.weight;
+  }
+  return list[0];
+}
+function randomWeather(){
+  return { sun: weightedPick(SUN_STATES), wind: weightedPick(WIND_STATES), water: weightedPick(WATER_STATES) };
+}
+function currentCost(item, count){
+  return Math.round(item.cost * Math.pow(item.scale, count));
+}
+function rand(min,max){ return Math.random()*(max-min)+min; }
+
+let state;
+function initState(){
+  state = {
+    day: 1,
+    money: 4500,
+    score: 0,
+    satisfaction: 70,
+    generators: { solar:1, wind:0, hydro:0 },
+    buildings: { house:0, park:0, shop:0, school:0, police:0, hospital:0, factory:0 },
+    weather: randomWeather(),
+    logs: [],
+  };
+  addLog('🌱 마을 경영을 시작합니다! 재생에너지를 설치해 마을에 안정적인 전력을 공급하세요.');
+}
+
+function addLog(msg){
+  state.logs.unshift(msg);
+  if(state.logs.length > 40) state.logs.pop();
+}
+
+function computeProjection(){
+  const w = state.weather;
+  const prodSolar = state.generators.solar * GEN.solar.base * w.sun.mult;
+  const prodWind  = state.generators.wind  * GEN.wind.base  * w.wind.mult;
+  const prodHydro = state.generators.hydro * GEN.hydro.base * w.water.mult;
+  const totalProd = Math.round(prodSolar + prodWind + prodHydro);
+  let totalCons = 0;
+  for(const key in state.buildings){
+    totalCons += state.buildings[key] * BUILDINGS[key].consumption;
+  }
+  return { totalProd, totalCons };
+}
+
+function renderWeather(){
+  const row = document.getElementById('weatherRow');
+  const w = state.weather;
+  function cardHTML(entry, title){
+    const cls = entry.mult > 1 ? 'good' : (entry.mult < 1 ? 'bad' : 'neutral');
+    const tag = `x${entry.mult}`;
+    return `<div class="weather-card ${cls}">
+      <div class="tag">${tag}</div>
+      <span class="icon">${entry.icon}</span>
+      <div class="label">${title}: ${entry.label}</div>
+    </div>`;
+  }
+  row.innerHTML = cardHTML(w.sun,'햇빛') + cardHTML(w.wind,'바람') + cardHTML(w.water,'수량');
+
+  document.body.classList.remove('weather-cloudy','weather-sunny');
+  if(w.sun.key === 'cloudy') document.body.classList.add('weather-cloudy');
+  if(w.sun.key === 'sunny') document.body.classList.add('weather-sunny');
+
+  renderSceneFx();
+}
+
+// 날씨에 따라 마을 전경에 극적인 연출(구름/햇살/비/바람/가뭄)을 그려준다
+function renderSceneFx(){
+  const w = state.weather;
+  const fx = document.getElementById('skyFx');
+  const ground = document.getElementById('groundArea');
+  let html = '';
+
+  if(w.sun.key === 'sunny'){
+    html += `<div class="sun-glow"></div>`;
+  }
+  if(w.sun.key === 'cloudy'){
+    const cloudCount = 4;
+    for(let i=0;i<cloudCount;i++){
+      const top = rand(2, 34);
+      const dur = rand(14, 24);
+      const delay = -rand(0, dur);
+      const size = rand(26, 42);
+      html += `<div class="cloud-fx" style="top:${top}px; font-size:${size}px; animation-duration:${dur}s; animation-delay:${delay}s;">☁️</div>`;
+    }
+  }
+  if(w.water.key === 'rainy'){
+    const dropCount = 22;
+    for(let i=0;i<dropCount;i++){
+      const left = rand(0, 100);
+      const dur = rand(0.6, 1.3);
+      const delay = -rand(0, dur);
+      html += `<div class="rain-fx" style="left:${left}%; animation-duration:${dur}s; animation-delay:${delay}s;"></div>`;
+    }
+  }
+  if(w.wind.key === 'windy'){
+    const leafCount = 8;
+    for(let i=0;i<leafCount;i++){
+      const top = rand(10, 50);
+      const dur = rand(2.2, 4.2);
+      const delay = -rand(0, dur);
+      html += `<div class="leaf-fx" style="top:${top}%; animation-duration:${dur}s; animation-delay:${delay}s;">🍃</div>`;
+    }
+    html += `<div class="lightning-fx" style="left:12%;">🌪️</div>`;
+  }
+
+  fx.innerHTML = html;
+  ground.classList.toggle('drought', w.water.key === 'drought');
+}
+
+function renderGauge(){
+  const { totalProd, totalCons } = computeProjection();
+  document.getElementById('gaugeNums').textContent = `생산 ${totalProd}kWh / 소비 ${totalCons}kWh`;
+  const fill = document.getElementById('gaugeFill');
+  const status = document.getElementById('gaugeStatus');
+  const pct = totalCons > 0 ? Math.min(100, (totalProd/totalCons)*100) : 100;
+  fill.style.width = pct + '%';
+  if(totalProd >= totalCons){
+    fill.style.background = 'var(--good)';
+    if(totalCons===0){
+      status.textContent = '아직 건물이 없어요. 발전소를 먼저 지어볼까요?';
+    } else if(totalProd > totalCons){
+      status.textContent = `✅ 전력이 충분해요! 남는 ${totalProd-totalCons}kWh는 판매되어 돈이 됩니다.`;
+    } else {
+      status.textContent = '✅ 전력이 딱 맞아요! 안정적으로 마을을 운영할 수 있어요.';
+    }
+    status.style.color = 'var(--good)';
+  } else if(pct >= 70){
+    fill.style.background = 'var(--warn)';
+    status.textContent = '⚠️ 전력이 살짝 부족해요. 발전소를 조금 더 늘려보세요.';
+    status.style.color = 'var(--warn)';
+  } else {
+    fill.style.background = 'var(--bad)';
+    status.textContent = '🚨 전력이 크게 부족해요! 정전이 발생하면 만족도가 크게 떨어져요.';
+    status.style.color = 'var(--bad)';
+  }
+}
+
+function fmt(n){ return n.toLocaleString('ko-KR'); }
+
+let lastMoney = null, lastScore = null;
+function animateStat(el, fromVal, toVal, formatFn){
+  if(el._raf) cancelAnimationFrame(el._raf);
+  const start = performance.now();
+  const duration = 650;
+  function step(now){
+    const t = Math.min(1, (now-start)/duration);
+    const eased = 1 - Math.pow(1-t, 3);
+    const current = Math.round(fromVal + (toVal-fromVal)*eased);
+    el.textContent = formatFn(current);
+    if(t < 1){ el._raf = requestAnimationFrame(step); }
+    else { el._raf = null; }
+  }
+  el._raf = requestAnimationFrame(step);
+}
+
+function renderStats(){
+  document.getElementById('dayNum').textContent = state.day;
+  document.getElementById('totalDays').textContent = TOTAL_DAYS;
+
+  const moneyEl = document.getElementById('moneyVal');
+  const scoreEl = document.getElementById('scoreVal');
+  const moneyFmt = v => fmt(v) + '원';
+
+  if(lastMoney === null){ moneyEl.textContent = moneyFmt(state.money); }
+  else if(lastMoney !== state.money){ animateStat(moneyEl, lastMoney, state.money, moneyFmt); }
+  lastMoney = state.money;
+
+  if(lastScore === null){ scoreEl.textContent = fmt(state.score); }
+  else if(lastScore !== state.score){ animateStat(scoreEl, lastScore, state.score, fmt); }
+  lastScore = state.score;
+
+  const satisEl = document.getElementById('satisVal');
+  satisEl.textContent = state.satisfaction;
+  satisEl.className = state.satisfaction < 30 ? 'low' : (state.satisfaction < 60 ? 'mid' : 'high');
+}
+
+function renderShop(){
+  const genShop = document.getElementById('genShop');
+  genShop.innerHTML = '';
+  for(const key in GEN){
+    const g = GEN[key];
+    const count = state.generators[key];
+    const cost = currentCost(g, count);
+    const canAfford = state.money >= cost;
+    const div = document.createElement('div');
+    div.className = 'shop-item';
+    div.innerHTML = `
+      <div class="icon">${g.icon}</div>
+      <div class="info">
+        <div class="name">${g.name} <span class="count">보유 ${count}개</span></div>
+        <div class="desc">${g.desc}</div>
+      </div>
+      <button class="buy-btn gen-btn" ${canAfford?'':'disabled'} data-gen="${key}">설치 ${fmt(cost)}원</button>
+    `;
+    genShop.appendChild(div);
+  }
+  genShop.querySelectorAll('button').forEach(btn=>{
+    btn.addEventListener('click', ()=> buyGenerator(btn.dataset.gen));
+  });
+
+  const buildShop = document.getElementById('buildShop');
+  buildShop.innerHTML = '';
+  for(const key in BUILDINGS){
+    const b = BUILDINGS[key];
+    const count = state.buildings[key];
+    const cost = currentCost(b, count);
+    const canAfford = state.money >= cost;
+    const incomeText = b.income>0 ? ` · 수입 +${b.income}` : '';
+    const div = document.createElement('div');
+    div.className = 'shop-item';
+    div.innerHTML = `
+      <div class="icon">${b.icon}</div>
+      <div class="info">
+        <div class="name">${b.name} <span class="count">보유 ${count}채</span></div>
+        <div class="desc">소비 ${b.consumption}kWh · 유지비 ${b.maint}원 · 점수 +${b.score}${incomeText}</div>
+      </div>
+      <button class="buy-btn" ${canAfford?'':'disabled'} data-build="${key}">건설 ${fmt(cost)}원</button>
+    `;
+    buildShop.appendChild(div);
+  }
+  buildShop.querySelectorAll('button').forEach(btn=>{
+    btn.addEventListener('click', ()=> buyBuilding(btn.dataset.build));
+  });
+}
+
+function renderPowerRow(){
+  const row = document.getElementById('powerRow');
+  const w = state.weather;
+  const multFor = { solar: w.sun.mult, wind: w.wind.mult, hydro: w.water.mult };
+  let html = '';
+  for(const key in state.generators){
+    const count = state.generators[key];
+    if(!count) continue;
+    const g = GEN[key];
+    const mult = multFor[key];
+    const onClass = mult >= 1 ? 'on' : 'dim';
+    const spinner = key === 'wind' ? `<span class="spinner">${g.icon}</span>` : g.icon;
+    html += `<div class="power-tile ${onClass}">
+        <div class="circle">${spinner}</div>
+        <span class="count">${g.name.replace(/ .*/,'')} x${count}</span>
+      </div>`;
+  }
+  row.innerHTML = html;
+}
+
+function renderVillage(){
+  renderPowerRow();
+  const grid = document.getElementById('villageGrid');
+  grid.innerHTML = '';
+  const tiles = [];
+  for(const key in state.buildings){
+    for(let i=0;i<state.buildings[key];i++) tiles.push(BUILDINGS[key].icon);
+  }
+  if(tiles.length === 0){
+    grid.innerHTML = '<div class="village-empty">아직 건물이 없어요. 발전소를 짓고 왼쪽 상점에서 건물을 지어보세요!</div>';
+    return;
+  }
+  const cap = 90;
+  const shown = tiles.slice(0, cap);
+  shown.forEach(icon=>{
+    const t = document.createElement('div');
+    t.className = 'tile';
+    t.textContent = icon;
+    grid.appendChild(t);
+  });
+  if(tiles.length > cap){
+    const t = document.createElement('div');
+    t.className = 'tile overflow';
+    t.textContent = '+' + (tiles.length - cap);
+    grid.appendChild(t);
+  }
+}
+
+function renderLog(){
+  const box = document.getElementById('logBox');
+  box.innerHTML = state.logs.map(l => `<div>${l}</div>`).join('');
+}
+
+function renderAll(){
+  renderWeather();
+  renderGauge();
+  renderStats();
+  renderShop();
+  renderVillage();
+  renderLog();
+}
+
+function buyGenerator(type){
+  const g = GEN[type];
+  const count = state.generators[type];
+  const cost = currentCost(g, count);
+  if(state.money < cost) return;
+  state.money -= cost;
+  state.generators[type] += 1;
+  addLog(`${g.icon} ${g.name}을(를) 새로 설치했어요! (-${fmt(cost)}원)`);
+  renderAll();
+}
+
+function buyBuilding(type){
+  const b = BUILDINGS[type];
+  const count = state.buildings[type];
+  const cost = currentCost(b, count);
+  if(state.money < cost) return;
+  state.money -= cost;
+  state.buildings[type] += 1;
+  addLog(`${b.icon} ${b.name}을(를) 새로 지었어요! (-${fmt(cost)}원)`);
+  renderAll();
+}
+
+function triggerBlackoutFx(){
+  const el = document.getElementById('blackoutOverlay');
+  el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash');
+  setTimeout(()=> el.classList.remove('flash'), 1300);
+}
+function triggerSurplusFx(){
+  const el = document.getElementById('surplusOverlay');
+  el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash');
+  setTimeout(()=> el.classList.remove('flash'), 1300);
+}
+
+function endTurn(){
+  const w = state.weather;
+  const prodSolar = state.generators.solar * GEN.solar.base * w.sun.mult;
+  const prodWind  = state.generators.wind  * GEN.wind.base  * w.wind.mult;
+  const prodHydro = state.generators.hydro * GEN.hydro.base * w.water.mult;
+  const totalProd = Math.round(prodSolar + prodWind + prodHydro);
+
+  let totalCons=0, totalMaint=0, totalIncomePotential=0, totalScorePotential=0;
+  for(const key in state.buildings){
+    const n = state.buildings[key];
+    if(!n) continue;
+    const b = BUILDINGS[key];
+    totalCons += n*b.consumption;
+    totalMaint += n*b.maint;
+    totalIncomePotential += n*b.income;
+    totalScorePotential += n*b.score;
+  }
+
+  const ratio = totalCons > 0 ? Math.min(1, totalProd/totalCons) : 1;
+  const powered = ratio >= 1;
+
+  const scoreGain = Math.round(totalScorePotential*ratio) + (powered ? 5 : 0);
+  const incomeGain = Math.round(totalIncomePotential*ratio);
+  const surplusKwh = powered ? Math.max(0, totalProd - totalCons) : 0;
+  const surplusIncome = Math.round(surplusKwh * SURPLUS_SELL_PRICE);
+  const baseTax = 400 + totalBuildings()*25;
+  const netMoney = incomeGain + surplusIncome + baseTax - totalMaint;
+
+  state.money += netMoney;
+  state.score += scoreGain;
+
+  if(powered){
+    state.satisfaction = Math.min(100, state.satisfaction + 3);
+    if(totalCons > 0 && totalProd > totalCons * 1.15) triggerSurplusFx();
+  } else {
+    const deficitPenalty = Math.round((1-ratio)*25);
+    state.satisfaction = Math.max(0, state.satisfaction - deficitPenalty);
+    triggerBlackoutFx();
+  }
+
+  const weatherIcons = `${w.sun.icon}${w.wind.icon}${w.water.icon}`;
+  const statusText = powered ? '✅ 안정 공급' : '⚠️ 전력 부족! 정전 발생';
+  const surplusText = surplusIncome > 0 ? ` · 잉여전력 판매 +${fmt(surplusIncome)}원` : '';
+  addLog(`Day ${state.day} ${weatherIcons} — 생산 ${totalProd}kWh / 소비 ${totalCons}kWh · ${statusText} · 점수 +${scoreGain} · 자금 ${netMoney>=0?'+':''}${fmt(netMoney)}원${surplusText}`);
+
+  state.day += 1;
+  state.weather = randomWeather();
+
+  if(state.satisfaction <= 0){
+    showEndModal(false, '주민들의 불만이 폭발했어요! 전력 부족이 계속되어 마을 운영에 실패했습니다.');
+    return;
+  }
+  if(state.money < -3000){
+    showEndModal(false, '마을 재정이 파산했습니다. 유지비를 감당할 수 없었어요.');
+    return;
+  }
+  if(state.day > TOTAL_DAYS){
+    showEndModal(true, null);
+    return;
+  }
+  renderAll();
+}
+
+function totalGenerators(){
+  return state.generators.solar + state.generators.wind + state.generators.hydro;
+}
+function totalBuildings(){
+  let t=0; for(const k in state.buildings) t += state.buildings[k]; return t;
+}
+
+function showEndModal(success, failReason){
+  renderAll();
+  const overlay = document.getElementById('endModal');
+  const title = document.getElementById('modalTitle');
+  const gradeEl = document.getElementById('modalGrade');
+  const body = document.getElementById('modalBody');
+
+  let grade, gradeColor, gradeMsg;
+  if(!success){
+    grade = 'F'; gradeColor = 'var(--bad)'; gradeMsg = failReason;
+    title.textContent = '🏚️ 챌린지 실패';
+  } else {
+    title.textContent = '🏁 챌린지 완료! 최종 보고서';
+    if(state.score >= 300){ grade='S'; gradeColor='var(--good)'; gradeMsg='탄소중립 마을의 모범 사례예요! 완벽한 균형이었어요.'; }
+    else if(state.score >= 200){ grade='A'; gradeColor='var(--good)'; gradeMsg='재생에너지와 마을 성장의 균형을 아주 잘 맞췄어요!'; }
+    else if(state.score >= 120){ grade='B'; gradeColor='var(--warn)'; gradeMsg='안정적으로 마을을 운영했어요. 조금 더 늘려볼까요?'; }
+    else { grade='C'; gradeColor='var(--bad)'; gradeMsg='전력 부족이 잦았어요. 발전소를 더 여유있게 지어보세요.'; }
+  }
+
+  gradeEl.textContent = grade;
+  gradeEl.style.color = gradeColor;
+
+  const solarN = state.generators.solar, windN = state.generators.wind, hydroN = state.generators.hydro;
+  body.innerHTML = `
+    <li>${gradeMsg}</li>
+    <li>생존 일수: ${Math.min(state.day-1, TOTAL_DAYS)} / ${TOTAL_DAYS}일</li>
+    <li>최종 점수: ${fmt(state.score)}점</li>
+    <li>최종 예산: ${fmt(state.money)}원</li>
+    <li>주민 만족도: ${state.satisfaction}%</li>
+    <li>설치한 발전소: 태양광 ${solarN} · 풍력 ${windN} · 수력 ${hydroN} (총 ${totalGenerators()}기)</li>
+    <li>건설한 건물: 총 ${totalBuildings()}채</li>
+  `;
+  overlay.classList.add('show');
+}
+
+document.getElementById('endTurnBtn').addEventListener('click', endTurn);
+document.getElementById('restartBtn').addEventListener('click', ()=>{
+  document.getElementById('endModal').classList.remove('show');
+  lastMoney = null; lastScore = null;
+  initState();
+  renderAll();
+});
+
+initState();
+renderAll();
+</script>
+</body>
+</html>
